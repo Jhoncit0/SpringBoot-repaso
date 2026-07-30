@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GestionVuelos · Panel de repaso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c121c;
+    --board:#141e2c;
+    --board-alt:#182333;
+    --ink:#ece4d3;
+    --ink-dim:#b9c0cf;
+    --muted:#7c8798;
+    --line:#28344a;
+    --amber:#f2a93c;
+    --amber-dim:#8a6a2e;
+    --teal:#57b7aa;
+    --red:#e2685a;
+    --green:#7ac298;
+    --radius:14px;
+    --mono:'IBM Plex Mono', ui-monospace, monospace;
+    --sans:'IBM Plex Sans', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -8%, #1c2a3f 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    min-height:100vh;
+    padding:32px 16px 64px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+
+  /* header */
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.18em;
+    color:var(--amber);
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+  }
+  .eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 2s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  h1{
+    font-family:var(--mono);
+    font-size:clamp(26px,6vw,36px);
+    letter-spacing:.02em;
+    margin:0 0 4px;
+    font-weight:700;
+    color:var(--ink);
+  }
+  .sub{color:var(--muted);font-size:14px;margin:0 0 22px;line-height:1.5;}
+
+  /* controls */
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px;}
+  select{
+    background:var(--board-alt);
+    color:var(--ink);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:9px 12px;
+    font-family:var(--sans);
+    font-size:13px;
+    cursor:pointer;
+  }
+  .stat-strip{
+    display:flex;
+    gap:0;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--muted);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    margin-left:auto;
+  }
+  .stat-strip span{padding:8px 10px;border-right:1px solid var(--line);white-space:nowrap;}
+  .stat-strip span:last-child{border-right:none;}
+  .stat-strip b{color:var(--ink);font-weight:600;}
+  .dot-red{color:var(--red);}
+  .dot-amber{color:var(--amber);}
+  .dot-green{color:var(--green);}
+
+  /* board / boarding pass */
+  .stage{perspective:1800px;margin-bottom:18px;}
+  .card{
+    position:relative;
+    min-height:340px;
+    transform-style:preserve-3d;
+    transition:transform .6s cubic-bezier(.4,.1,.2,1);
+  }
+  .card.flipped{transform:rotateY(180deg);}
+  .face{
+    position:absolute;inset:0;
+    backface-visibility:hidden;
+    background:var(--board);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:26px 24px 22px;
+    display:flex;
+    flex-direction:column;
+    box-shadow:0 20px 50px -20px rgba(0,0,0,.6);
+  }
+  .face.back{transform:rotateY(180deg);}
+
+  .stub-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding-bottom:14px;
+    margin-bottom:16px;
+    border-bottom:1px dashed var(--line);
+    position:relative;
+  }
+  .stub-row::before,.stub-row::after{
+    content:"";position:absolute;bottom:-7px;width:14px;height:14px;
+    background:var(--bg);border-radius:50%;
+  }
+  .stub-row::before{left:-38px;}
+  .stub-row::after{right:-38px;}
+  .flight-no{
+    font-family:var(--mono);
+    font-size:20px;
+    font-weight:700;
+    letter-spacing:.06em;
+    color:var(--amber);
+  }
+  .cat-badge{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--teal);
+    border:1px solid rgba(87,183,170,.4);
+    padding:4px 9px;
+    border-radius:999px;
+    background:rgba(87,183,170,.07);
+  }
+
+  .q-label{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+  .q-text{font-size:20px;line-height:1.45;font-weight:500;color:var(--ink);flex:1;}
+
+  .reveal-btn{
+    margin-top:18px;
+    background:var(--amber);
+    color:#1a1206;
+    border:none;
+    border-radius:9px;
+    padding:13px 18px;
+    font-family:var(--sans);
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+    letter-spacing:.01em;
+    transition:transform .15s, filter .15s;
+  }
+  .reveal-btn:hover{filter:brightness(1.08);transform:translateY(-1px);}
+  .hint{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:8px;letter-spacing:.03em;}
+
+  .back-body{flex:1;overflow-y:auto;padding-right:2px;}
+  .clave{font-size:17px;font-weight:600;line-height:1.45;color:var(--ink);margin:0 0 12px;}
+  .clave .lbl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--amber);text-transform:uppercase;margin-bottom:5px;}
+  .block{margin-bottom:12px;font-size:13.5px;line-height:1.55;color:var(--ink-dim);}
+  .block .lbl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--teal);text-transform:uppercase;margin-bottom:4px;}
+  .ojo{
+    background:rgba(226,104,90,.08);
+    border-left:3px solid var(--red);
+    padding:9px 12px;
+    border-radius:0 6px 6px 0;
+    font-size:13px;
+    line-height:1.5;
+    color:#f0c9c3;
+    margin-bottom:12px;
+  }
+  .ojo .lbl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--red);text-transform:uppercase;margin-bottom:4px;}
+  pre{
+    background:#0d1420;
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:12px 14px;
+    font-family:var(--mono);
+    font-size:12px;
+    line-height:1.6;
+    color:#c9d6c4;
+    overflow-x:auto;
+    margin:0 0 4px;
+  }
+
+  .assess{display:flex;gap:8px;margin-top:14px;}
+  .assess button{
+    flex:1;
+    border:1px solid var(--line);
+    background:var(--board-alt);
+    color:var(--ink);
+    border-radius:9px;
+    padding:11px 6px;
+    font-family:var(--sans);
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    transition:transform .12s, border-color .12s, background .12s;
+  }
+  .assess button:hover{transform:translateY(-1px);}
+  .assess .no:hover{border-color:var(--red);background:rgba(226,104,90,.12);}
+  .assess .mid:hover{border-color:var(--amber);background:rgba(242,169,60,.12);}
+  .assess .yes:hover{border-color:var(--green);background:rgba(122,194,152,.12);}
+
+  /* flap flicker on flight number */
+  .flap{display:inline-block;}
+
+  footer{margin-top:26px;}
+  .tips{
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    background:var(--board-alt);
+  }
+  .tips h2{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--amber);text-transform:uppercase;margin:0 0 10px;}
+  .tips ul{margin:0;padding-left:18px;color:var(--ink-dim);font-size:13px;line-height:1.7;}
+  .tips li b{color:var(--ink);}
+  .reset-link{
+    display:inline-block;margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--muted);
+    background:none;border:none;text-decoration:underline;cursor:pointer;letter-spacing:.03em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .card{transition:none;}
+    .eyebrow::before{animation:none;}
+  }
+  @media (max-width:480px){
+    .stub-row::before,.stub-row::after{display:none;}
+    .q-text{font-size:18px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Sala de estudio</div>
+  <h1>PANEL&nbsp;DE&nbsp;REPASO</h1>
+  <p class="sub">58 preguntas de GestionVuelos, en orden aleatorio y con repaso espaciado: lo que fallas vuelve antes.</p>
+
+  <div class="controls">
+    <select id="catFilter"></select>
+    <div class="stat-strip" id="statStrip"></div>
+  </div>
+
+  <div class="stage">
+    <div class="card" id="card">
+      <div class="face front">
+        <div class="stub-row">
+          <span class="flight-no flap" id="flightNo">GV-000</span>
+          <span class="cat-badge" id="catBadgeFront">—</span>
+        </div>
+        <div class="q-label">Pregunta</div>
+        <div class="q-text" id="qText">Cargando…</div>
+        <button class="reveal-btn" id="revealBtn">Revelar respuesta</button>
+        <div class="hint">Piénsala antes de dar la vuelta a la tarjeta.</div>
+      </div>
+      <div class="face back">
+        <div class="stub-row">
+          <span class="flight-no" id="flightNoBack">GV-000</span>
+          <span class="cat-badge" id="catBadgeBack">—</span>
+        </div>
+        <div class="back-body" id="backBody"></div>
+        <div class="assess" id="assess">
+          <button class="no" data-box="1">No lo sabía</button>
+          <button class="mid" data-box="0">Dudé</button>
+          <button class="yes" data-box="2">Lo sabía</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="tips">
+      <h2>Cómo sacarle más partido</h2>
+      <ul>
+        <li><b>Sé sincero al calificar.</b> "Dudé" no es "lo sabía": si titubeaste, dilo, porque de eso depende cuándo vuelve a salir la pregunta.</li>
+        <li><b>Contesta en voz alta o por escrito</b> antes de darle la vuelta a la tarjeta. Leer la respuesta sin haber intentado recordarla no fija nada.</li>
+        <li><b>Presta especial atención a los bloques "Ojo".</b> Son los errores que de verdad se repiten en el ejercicio (PUT que crea en vez de 404, mappedBy con nombre de columna, @JsonIgnore mal colocado…).</li>
+        <li><b>Sesiones cortas y frecuentes</b> (10-15 min varias veces) enseñan mejor que una maratón la noche antes: es la misma idea del repaso espaciado que usa este panel.</li>
+        <li><b>Filtra por bloque</b> cuando quieras machacar un tema concreto (por ejemplo Relaciones o JPQL) justo después de haber fallado varias veces ahí.</li>
+      </ul>
+      <button class="reset-link" id="resetBtn">Reiniciar progreso guardado</button>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+const DATA = [
+{id:1,cat:"REST",q:"¿Qué es una API REST?",clave:"Una interfaz de programación web que expone recursos mediante endpoints y utiliza HTTP para consultarlos o modificarlos.",exp:"REST es un estilo de arquitectura. Normalmente representa recursos con URLs, intercambia JSON y usa métodos como GET, POST, PUT y DELETE.",gv:"La API expone aeropuertos, aerolíneas y vuelos bajo rutas como /api/aeropuertos y /api/vuelos.",ojo:"No es una librería concreta ni un único endpoint."},
+{id:2,cat:"REST",q:"¿Qué es un endpoint?",clave:"Un punto de acceso concreto de la API, definido por la combinación de un método HTTP y una ruta.",exp:"La URL sola no basta: GET /api/aeropuertos y POST /api/aeropuertos comparten ruta, pero son endpoints distintos.",gv:"GET /api/aeropuertos/{cod} obtiene un aeropuerto; PUT sobre la misma ruta lo actualiza.",ojo:"El apunte «una URL» es incompleto. Debe recordarse método + ruta."},
+{id:3,cat:"Spring Boot",q:"¿Qué servidor web incorpora Spring Boot en este proyecto?",clave:"Tomcat embebido.",exp:"Spring Boot puede arrancar la aplicación como un proceso Java sin desplegar manualmente un WAR en un servidor externo.",gv:"Al ejecutar ./mvnw spring-boot:run, Tomcat escucha por defecto en el puerto 8080."},
+{id:4,cat:"HTTP",q:"¿Qué hace una petición GET?",clave:"Consulta y obtiene información sin modificar el estado del recurso.",gv:"GET /api/aeropuertos devuelve la lista completa.",ojo:"Un GET no debe usarse para insertar, actualizar o borrar datos."},
+{id:5,cat:"HTTP",q:"¿Qué hace una petición POST?",clave:"Crea recursos nuevos o ejecuta una operación de alta.",gv:"POST /api/aeropuertos crea un aeropuerto; POST /api/vuelos/multiple inserta una lista con saveAll().",ojo:"En una creación correcta es habitual devolver 201 Created."},
+{id:6,cat:"HTTP",q:"¿Qué hace una petición PUT?",clave:"Actualiza o sustituye un recurso existente identificado por su ruta.",gv:"PUT /api/aeropuertos/{cod} actualiza el aeropuerto con ese código IATA.",ojo:"JpaRepository.save() también insertaría si la PK no existe; por eso el ejercicio comprueba existsById() antes y devuelve 404."},
+{id:7,cat:"HTTP",q:"¿Qué hace una petición DELETE?",clave:"Elimina un recurso o un conjunto de recursos.",gv:"DELETE /api/aeropuertos/{cod} elimina uno; DELETE /api/vuelos/por-aeropuerto/{cod} borra los vuelos relacionados.",ojo:"En el CRUD del profesor, el borrado individual correcto devuelve 204 No Content."},
+{id:8,cat:"HTTP",q:"¿Qué códigos de estado HTTP conviene dominar?",clave:"200 OK, 201 Created, 204 No Content, 400 Bad Request, 404 Not Found, 409 Conflict y 500 Internal Server Error.",exp:"Los 2xx indican éxito; los 4xx, un problema en la petición o el recurso; los 5xx, un fallo del servidor.",gv:"GET/PUT correctos: 200; POST: 201; DELETE: 204; recurso inexistente: 404.",ojo:"400 no significa «error general»: es una petición incorrecta. En este ejercicio PUT devuelve 200, no 204."},
+{id:9,cat:"Capas",q:"¿Qué tipo de elemento es normalmente un repositorio de Spring Data JPA?",clave:"Una interfaz que extiende JpaRepository.",exp:"Spring genera en tiempo de ejecución la implementación de operaciones como findAll(), findById(), save(), saveAll() y deleteById().",code:"public interface AeropuertoRepository extends JpaRepository<Aeropuerto, String> { }"},
+{id:10,cat:"JPA",q:"¿Qué significa @Entity?",clave:"Marca una clase como entidad JPA persistente, gestionada por el ORM y asociada a una tabla.",exp:"Cada instancia representa normalmente una fila y debe tener una clave primaria con @Id.",gv:"Aeropuerto, Aerolinea y Vuelo llevan @Entity.",ojo:"@Entity no guarda por sí sola; el guardado se realiza mediante el repositorio y una operación persistente."},
+{id:11,cat:"Lombok",q:"¿Qué genera @Data?",clave:"Getters, setters, toString(), equals(), hashCode() y un constructor para campos requeridos.",exp:"Es una anotación de Lombok que reduce código repetitivo.",gv:"El ejercicio la usa en las entidades.",ojo:"En relaciones bidireccionales, equals()/hashCode() sobre listas puede causar recursión. En proyectos reales puede ser mejor @Getter y @Setter o excluir relaciones."},
+{id:12,cat:"Capas",q:"¿Los modelos y los controladores son clases?",clave:"Sí. Las entidades/modelos y los controladores son clases; los repositorios suelen ser interfaces.",exp:"El controlador recibe peticiones HTTP, usa el repositorio y devuelve una respuesta. La entidad representa los datos persistentes.",ojo:"No confundir @RestController con una interfaz de repositorio."},
+{id:13,cat:"Lombok",q:"¿Qué hace @NoArgsConstructor?",clave:"Genera un constructor sin parámetros.",exp:"JPA necesita poder instanciar las entidades mediante un constructor vacío, al menos con visibilidad protegida o pública."},
+{id:14,cat:"Lombok",q:"¿Qué hace @AllArgsConstructor?",clave:"Genera un constructor con todos los campos de la clase.",gv:"En los DTO es imprescindible cuando JPQL usa SELECT new y el orden debe coincidir con el constructor."},
+{id:15,cat:"JPA",q:"¿Qué hace @Table?",clave:"Permite configurar la tabla asociada a una entidad, por ejemplo su nombre.",ojo:"Si no se especifica, JPA utiliza una estrategia de nombres por defecto.",code:"@Entity\n@Table(name = \"Vuelo\")\npublic class Vuelo { ... }"},
+{id:16,cat:"JPA",q:"¿Qué hace @Id?",clave:"Identifica el atributo que actúa como clave primaria de la entidad.",exp:"Puede ser simple o compuesta; para claves compuestas se usan mecanismos como @EmbeddedId o @IdClass.",gv:"Aeropuerto usa codIATA; Vuelo usa id Long autogenerado."},
+{id:17,cat:"JPA",q:"¿Qué hace @Column?",clave:"Configura cómo se mapea un atributo a una columna.",exp:"Permite indicar nombre, longitud, nullable, precisión, escala, unique y otras características.",gv:"@Column(precision = 7, scale = 2) sobre precio."},
+{id:18,cat:"Tipos",q:"¿Cómo se mapea normalmente un String sin longitud indicada?",clave:"Normalmente a VARCHAR(255), según el dialecto y la configuración.",exp:"Para códigos fijos es mejor indicar la longitud expresamente.",gv:"@Column(length = 3) para codIATA y @Column(length = 2) para codAerolinea."},
+{id:19,cat:"JPA",q:"¿Para qué sirve columnDefinition?",clave:"Para proporcionar directamente una definición SQL de columna al generar el esquema.",gv:"@Column(columnDefinition = \"TINYINT(1)\") para un Boolean en MySQL.",ojo:"Es dependiente de la base de datos; debe usarse solo cuando haga falta."},
+{id:20,cat:"JPA",q:"¿Qué significa nullable?",clave:"Indica si la columna admite NULL. nullable = false se traduce normalmente en NOT NULL.",exp:"El valor por defecto de @Column(nullable = ...) es true.",ojo:"No sustituye toda la validación de entrada; describe principalmente el mapeo de persistencia."},
+{id:21,cat:"Java",q:"¿Qué visibilidad suelen tener los atributos de una entidad?",clave:"private, accediendo mediante getters y setters.",exp:"La encapsulación evita manipular directamente el estado interno. JPA puede usar acceso por campo o por propiedad según dónde se coloquen las anotaciones."},
+{id:22,cat:"Java",q:"¿Qué diferencia importante hay entre int e Integer?",clave:"int es primitivo y no puede ser null; Integer es una clase envoltorio y sí puede ser null.",gv:"flota y duracionMin se modelan como int; un valor opcional podría necesitar Integer.",ojo:"El apunte debe recordarse como «wrapper que admite null», no solo como «clase de enteros»."},
+{id:23,cat:"JSON",q:"¿Qué hace @JsonIgnore?",clave:"Impide que una propiedad participe en la representación JSON.",exp:"En relaciones bidireccionales se usa para cortar la recursión de serialización.",gv:"Se coloca en los @OneToMany de Aeropuerto y Aerolinea, no en los @ManyToOne de Vuelo.",ojo:"Si se coloca también en Vuelo.origen, Vuelo.destino y Vuelo.aerolinea, la respuesta perderá esos objetos anidados."},
+{id:24,cat:"Relaciones",q:"¿Dónde se colocan @ManyToOne y @OneToMany?",clave:"La entidad dependiente que contiene la FK suele llevar @ManyToOne; la entidad principal puede llevar @OneToMany como lado inverso.",gv:"Vuelo lleva @ManyToOne hacia Aeropuerto y Aerolinea; Aeropuerto y Aerolinea llevan las listas @OneToMany.",ojo:"«Principal» y «relacionada» son términos informales; lo esencial es identificar quién posee la clave ajena."},
+{id:25,cat:"Relaciones",q:"¿Qué indica mappedBy?",clave:"Indica el nombre del atributo Java del lado propietario de la relación.",gv:"@OneToMany(mappedBy = \"origen\") apunta al atributo origen de la clase Vuelo.",ojo:"mappedBy usa el nombre del atributo Java, nunca el nombre de columna cod_origen."},
+{id:26,cat:"Tipos",q:"¿Qué tipo Java debe usarse para importes o decimales exactos?",clave:"BigDecimal.",exp:"Evita errores de precisión binaria de float y double y se mapea a DECIMAL.",gv:"precio y pasajerosMillones son BigDecimal."},
+{id:27,cat:"Tipos",q:"¿Qué significan precision y scale?",clave:"precision es el total máximo de dígitos; scale es el número de dígitos decimales.",gv:"DECIMAL(7,2) permite hasta 7 dígitos totales, 2 de ellos decimales.",ojo:"La parte entera disponible es precision - scale."},
+{id:28,cat:"Relaciones",q:"¿Qué guarda un atributo @ManyToOne?",clave:"En Java guarda una referencia al objeto relacionado; en la base de datos se persiste su clave ajena.",gv:"Vuelo.origen es un objeto Aeropuerto, mientras MySQL almacena cod_origen.",ojo:"No se modela como un simple String si se quiere una relación JPA completa."},
+{id:29,cat:"Añadida",q:"¿Qué hace @JoinColumn?",clave:"Define la columna de clave ajena usada por el lado propietario de una relación.",exp:"Es especialmente importante cuando una entidad apunta varias veces a la misma tabla.",gv:"Vuelo necesita cod_origen y cod_destino, dos columnas distintas hacia Aeropuerto.",ojo:"Es la clave técnica del ejercicio: la doble relación de Vuelo con Aeropuerto.",code:"@ManyToOne\n@JoinColumn(name = \"cod_origen\", nullable = false)\nprivate Aeropuerto origen;\n\n@ManyToOne\n@JoinColumn(name = \"cod_destino\", nullable = false)\nprivate Aeropuerto destino;"},
+{id:30,cat:"Repositorios",q:"¿Qué clase se extiende en los repositorios y qué genéricos recibe?",clave:"JpaRepository<Entidad, TipoDeLaClavePrimaria>.",gv:"JpaRepository<Aeropuerto, String> y JpaRepository<Vuelo, Long>.",ojo:"El segundo genérico no es la entidad relacionada: es el tipo de la PK."},
+{id:31,cat:"Configuración",q:"¿Dónde se configura la conexión a la base de datos?",clave:"En src/main/resources/application.properties.",gv:"spring.datasource.url, username, password y spring.jpa.hibernate.ddl-auto."},
+{id:32,cat:"Maven",q:"¿Qué contiene pom.xml?",clave:"La configuración Maven del proyecto: parent, versión de Java, dependencias y plugins.",exp:"También identifica el proyecto mediante groupId, artifactId y version."},
+{id:33,cat:"Maven",q:"¿Qué son las dependencias?",clave:"Librerías o módulos externos que el proyecto necesita para compilar y funcionar.",gv:"Spring Web, Spring Data JPA, MySQL Driver, Lombok, DevTools y springdoc-openapi."},
+{id:34,cat:"Lombok",q:"¿Qué aporta Lombok?",clave:"Genera código repetitivo en compilación mediante anotaciones.",gv:"@Data, @NoArgsConstructor y @AllArgsConstructor.",ojo:"Lombok no es JPA ni sustituye al repositorio; solo genera código Java."},
+{id:35,cat:"Swagger",q:"¿Qué es Swagger en este proyecto?",clave:"Una interfaz web para documentar y probar la API REST, generada a partir de OpenAPI.",gv:"Swagger UI permite ejecutar los endpoints desde el navegador.",ojo:"springdoc-openapi es la dependencia que integra OpenAPI/Swagger UI con Spring Boot."},
+{id:36,cat:"Versiones",q:"¿Qué versión de Java usa el ejercicio?",clave:"Java 25.",exp:"Es la versión seleccionada en Spring Initializr y declarada en el proyecto del profesor."},
+{id:37,cat:"Versiones",q:"¿Qué versión de Spring Boot usa el material?",clave:"El ejercicio base se crea con Spring Boot 3.5.16 y el profesor añade una guía de migración a 4.0.7.",ojo:"No mezclar cambios de versión con funcionalidad nueva: primero debe funcionar el proyecto base."},
+{id:38,cat:"Versiones",q:"¿Qué significa SNAPSHOT?",clave:"Una versión de desarrollo mutable, todavía no publicada como versión estable final.",exp:"Puede cambiar entre compilaciones y no equivale exactamente a «beta».",ojo:"Para el ejercicio se elige una versión estable, no SNAPSHOT."},
+{id:39,cat:"Maven",q:"¿Qué gestor de proyecto y dependencias se usa?",clave:"Maven.",gv:"El proyecto contiene pom.xml y se ejecuta con ./mvnw clean install o ./mvnw spring-boot:run."},
+{id:40,cat:"Servidor",q:"¿Cuál es el puerto por defecto de Tomcat en Spring Boot?",clave:"8080.",gv:"Swagger UI se abre normalmente bajo http://localhost:8080/...",ojo:"Puede cambiarse con server.port, pero 8080 es el valor por defecto."},
+{id:41,cat:"Tipos",q:"¿Cómo se traducen los tipos Java principales a MySQL?",clave:"String → VARCHAR; int/Integer → INT; LocalDate → DATE; Boolean → TINYINT(1) en este ejercicio; BigDecimal → DECIMAL(p,s); Long → BIGINT.",exp:"Los atributos relacionales se traducen en claves ajenas mediante @JoinColumn.",ojo:"Integer puede representar null; int no. El detalle exacto puede depender del dialecto."},
+{id:42,cat:"JSON",q:"¿Cómo se recibe JSON y cómo se construye la respuesta HTTP?",clave:"@RequestBody convierte el JSON de entrada en objetos Java; ResponseEntity permite devolver cuerpo, estado y cabeceras.",gv:"@RequestBody List<Vuelo> vuelos y ResponseEntity.status(201).body(...).",ojo:"@RequestBody no es una respuesta; ResponseEntity no es el cuerpo JSON de entrada."},
+{id:43,cat:"JPQL",q:"¿Dónde se define una consulta personalizada JPQL?",clave:"En un método del repositorio, normalmente con @Query y parámetros enlazados mediante @Param.",exp:"JPQL consulta entidades y atributos Java, no tablas y columnas SQL.",ojo:"Es JPQL porque usa Vuelo y duracionMin; SQL nativo usaría nombres de tabla/columna y requeriría nativeQuery = true.",code:"@Query(\"SELECT v FROM Vuelo v WHERE v.duracionMin > :minutos\")\nList<Vuelo> buscarVuelosTiempo(@Param(\"minutos\") int minutos);"},
+{id:44,cat:"JPA",q:"¿Qué es JPA y qué son las consultas derivadas?",clave:"JPA es la especificación estándar de persistencia Java; las consultas derivadas son una función de Spring Data JPA construida a partir del nombre del método.",gv:"findByInternacionalTrueOrderByPasajerosMillonesDesc() genera una consulta sin escribir JPQL.",ojo:"findAll() y findBy... no «son JPA» por sí mismos: pertenecen a JpaRepository/Spring Data JPA."},
+{id:45,cat:"JPQL",q:"¿Qué anotaciones necesita una @Query que modifica datos?",clave:"@Modifying y @Transactional para operaciones UPDATE o DELETE.",exp:"@Modifying indica que la consulta no es un SELECT; @Transactional proporciona la transacción necesaria.",ojo:"Los SELECT normales no necesitan @Modifying.",code:"@Modifying\n@Transactional\n@Query(\"DELETE FROM Vuelo v WHERE v.origen.codIATA = :cod OR v.destino.codIATA = :cod\")\nint borrarPorAeropuerto(@Param(\"cod\") String cod);"},
+{id:46,cat:"Añadida",q:"¿Cuál es la diferencia entre @PathVariable y @RequestParam?",clave:"@PathVariable lee un valor incluido en la ruta; @RequestParam lo lee de la query string después de ?.",exp:"Regla rápida: si el @GetMapping contiene {llaves}, el parámetro correspondiente debe usar @PathVariable.",gv:"/verDuracion/120 → @PathVariable; /verDuracion?minutos=120 → @RequestParam.",ojo:"Confundirlos compila, pero el endpoint no recibe el valor esperado. Para LocalDate se añade @DateTimeFormat(iso = ISO.DATE)."},
+{id:47,cat:"ORM",q:"¿Qué es Hibernate?",clave:"Un framework ORM que implementa JPA y realiza el mapeo entre objetos Java y tablas relacionales.",exp:"Spring Data JPA se apoya habitualmente en Hibernate para generar SQL, gestionar entidades y resolver relaciones.",gv:"Al guardar un Vuelo, Hibernate traduce sus relaciones origen, destino y aerolinea a claves ajenas.",ojo:"JPA es la especificación; Hibernate es una implementación."},
+{id:48,cat:"JPA",q:"¿Qué hace @Table y qué nombre se usa si se omite?",clave:"@Table permite indicar el nombre y otras características de la tabla asociada a una entidad.",exp:"Con @Table(name = \"vuelos\") se fija el nombre. Si se omite, JPA parte del nombre de la entidad y la estrategia de nombres puede transformarlo.",ojo:"No memorices como regla universal «nombre de la clase en minúscula»: depende de la estrategia de nombres configurada."},
+{id:49,cat:"JPA",q:"¿Qué hace @GeneratedValue y qué significa GenerationType.IDENTITY?",clave:"@GeneratedValue indica que el valor de la clave primaria se genera automáticamente.",exp:"Con strategy = GenerationType.IDENTITY, la base de datos genera el identificador al insertar (AUTO_INCREMENT en MySQL).",gv:"La entidad Vuelo usa un identificador Long autogenerado.",ojo:"Escribir solo @GeneratedValue deja que el proveedor elija la estrategia mediante AUTO; IDENTITY la especifica expresamente.",code:"@Id\n@GeneratedValue(strategy = GenerationType.IDENTITY)\nprivate Long id;"},
+{id:50,cat:"Relaciones",q:"¿Qué tipo usamos para identificar una tabla relacionada cuando no utilizamos DTO?",clave:"Se usa el mismo tipo que tenga la clave primaria de la entidad relacionada: puede ser Long, String, Integer, etc.",gv:"Aeropuerto y Aerolinea usan claves String; Vuelo usa Long como PK.",ojo:"La frase «las tablas relacionadas sin DTO son Long» es demasiado general: el tipo siempre depende de la clave primaria real."},
+{id:51,cat:"Relaciones",q:"¿Qué implican @ManyToOne, @OneToMany, @ManyToMany y @OneToOne?",clave:"@ManyToOne representa muchas filas relacionadas con una; @OneToMany una colección; @ManyToMany una relación mediante tabla intermedia; @OneToOne una correspondencia uno a uno.",exp:"Las anotaciones no «sobrecargan» por sí solas la base de datos; los problemas vienen de consultas adicionales, estrategias de carga o serialización mal controlada.",ojo:"Con @ManyToMany, si la tabla intermedia tiene atributos propios conviene convertirla en entidad. @OneToOne no siempre es innecesario: puede ser correcto si hay ciclos de vida distintos."},
+{id:52,cat:"JSON",q:"¿Para qué sirve @JsonIgnore y dónde se coloca?",clave:"Evita que una propiedad se incluya en el JSON y puede cortar un ciclo de serialización infinito.",gv:"Se coloca en las listas @OneToMany de Aeropuerto y Aerolinea.",ojo:"Si se coloca en demasiados campos, el JSON dejará de mostrar información relacionada útil."},
+{id:53,cat:"REST",q:"¿Qué diferencia hay entre devolver List<Clase> y ResponseEntity<List<Clase>>?",clave:"List<Clase> devuelve directamente el cuerpo; ResponseEntity<List<Clase>> permite controlar cuerpo, código de estado y cabeceras.",ojo:"List y ResponseEntity son tipos Java, no anotaciones: no se escriben @List ni @ResponseEntity."},
+{id:54,cat:"Repositorios",q:"¿Para qué se utiliza existsById()?",clave:"existsById(id) comprueba si existe un registro con esa clave primaria y devuelve boolean.",exp:"Útil antes de actualizar o borrar, para decidir si se continúa o se devuelve 404 Not Found.",ojo:"existsById() no recupera el registro; para eso se usa findById(), que devuelve Optional<Entidad>."},
+{id:55,cat:"Versiones",q:"¿Qué versiones de Spring Boot conviene recordar en 2025-2026?",clave:"Spring Boot 4.0.0 se publicó el 20/11/2025; 4.0.7 el 10/06/2026.",exp:"Al 23/07/2026 la versión estable más reciente documentada era 4.1.0, manteniendo 4.0.7 y 3.5.16 como líneas estables.",ojo:"No cambies la versión de un proyecto sin comprobar antes compatibilidad de Java, dependencias y guía de migración."},
+{id:56,cat:"Spring Web",q:"¿Qué hace @RestController?",clave:"Define una clase cuyos métodos atienden peticiones de una API REST y escriben su resultado en el cuerpo de la respuesta.",exp:"Combina @Controller y @ResponseBody.",ojo:"@RestController no crea los endpoints por sí solo; necesita anotaciones de mapeo como @GetMapping, @PostMapping."},
+{id:57,cat:"Spring Web",q:"¿Qué hace @RequestMapping en un controlador?",clave:"Define un mapeo común; a nivel de clase suele fijar el prefijo compartido por todos los endpoints del controlador.",gv:"Si la clase tiene @RequestMapping(\"/api/vuelos\"), un método @GetMapping(\"/{id}\") responde a GET /api/vuelos/{id}.",ojo:"La ruta final se obtiene combinando el mapeo de clase y el mapeo del método."},
+{id:58,cat:"Swagger",q:"¿Cómo se añade un resumen de un endpoint en Swagger/OpenAPI?",clave:"Se usa @Operation(summary = \"...\") sobre el método del endpoint.",exp:"summary es un atributo de la anotación @Operation (io.swagger.v3.oas.annotations.Operation). También puede añadirse description.",ojo:"No existe una anotación estándar @Summary para esto; la forma correcta es @Operation(summary = ...)."}
+];
+
+const BOX_WEIGHT = {1:6,2:3,3:2,4:1};
+let progress = {};   // {id: box}
+let lastId = null;
+let currentQ = null;
+
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+async function loadProgress(){
+  try{
+    const res = await window.storage.get('gv_progress', false);
+    if(res && res.value){ progress = JSON.parse(res.value); }
+  }catch(e){ progress = {}; }
+}
+async function saveProgress(){
+  try{ await window.storage.set('gv_progress', JSON.stringify(progress), false); }catch(e){}
+}
+
+function boxOf(id){ return progress[id] || 1; }
+
+function pool(){
+  const filter = document.getElementById('catFilter').value;
+  return DATA.filter(d => filter === 'all' || d.cat === filter);
+}
+
+function pickNext(){
+  let candidates = pool();
+  if(candidates.length > 1) candidates = candidates.filter(d => d.id !== lastId);
+  if(candidates.length === 0) candidates = pool();
+  const weighted = [];
+  candidates.forEach(d => { const w = BOX_WEIGHT[boxOf(d.id)] || 1; for(let i=0;i<w;i++) weighted.push(d); });
+  const pick = weighted[Math.floor(Math.random() * weighted.length)];
+  return pick;
+}
+
+function renderStats(){
+  const items = pool();
+  let low=0, mid=0, high=0;
+  items.forEach(d => { const b = boxOf(d.id); if(b<=1) low++; else if(b<=2) mid++; else high++; });
+  document.getElementById('statStrip').innerHTML =
+    `<span class="dot-red">● <b>${low}</b> por repasar</span>` +
+    `<span class="dot-amber">● <b>${mid}</b> en proceso</span>` +
+    `<span class="dot-green">● <b>${high}</b> dominadas</span>`;
+}
+
+function buildCatFilter(){
+  const cats = Array.from(new Set(DATA.map(d => d.cat))).sort();
+  const sel = document.getElementById('catFilter');
+  sel.innerHTML = `<option value="all">Todas las categorías</option>` +
+    cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  sel.addEventListener('change', () => { renderStats(); nextQuestion(true); });
+}
+
+function flapFlicker(finalLabel){
+  const el = document.getElementById('flightNo');
+  const chars = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let ticks = 0;
+  const maxTicks = 7;
+  const iv = setInterval(() => {
+    ticks++;
+    if(ticks >= maxTicks){
+      clearInterval(iv);
+      el.textContent = finalLabel;
+      return;
+    }
+    let rnd = "GV-";
+    for(let i=0;i<3;i++) rnd += chars[Math.floor(Math.random()*chars.length)];
+    el.textContent = rnd;
+  }, 45);
+}
+
+function renderBack(d){
+  let html = `<div class="clave"><span class="lbl">Respuesta clave</span>${escapeHtml(d.clave)}</div>`;
+  if(d.exp) html += `<div class="block"><span class="lbl">Explicación</span>${escapeHtml(d.exp)}</div>`;
+  if(d.gv) html += `<div class="block"><span class="lbl">En GestionVuelos</span>${escapeHtml(d.gv)}</div>`;
+  if(d.code) html += `<pre>${escapeHtml(d.code)}</pre>`;
+  if(d.ojo) html += `<div class="ojo"><span class="lbl">Ojo</span>${escapeHtml(d.ojo)}</div>`;
+  document.getElementById('backBody').innerHTML = html;
+}
+
+function nextQuestion(skipFlip){
+  const card = document.getElementById('card');
+  currentQ = pickNext();
+  lastId = currentQ.id;
+  const label = 'GV-' + String(currentQ.id).padStart(3,'0');
+  document.getElementById('qText').textContent = currentQ.q;
+  document.getElementById('catBadgeFront').textContent = currentQ.cat;
+  document.getElementById('catBadgeBack').textContent = currentQ.cat;
+  document.getElementById('flightNoBack').textContent = label;
+  renderBack(currentQ);
+  if(!skipFlip) card.classList.remove('flipped');
+  flapFlicker(label);
+}
+
+function wireEvents(){
+  document.getElementById('revealBtn').addEventListener('click', () => {
+    document.getElementById('card').classList.add('flipped');
+  });
+  document.getElementById('assess').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const delta = parseInt(btn.dataset.box, 10);
+    const id = currentQ.id;
+    let b = boxOf(id);
+    if(delta === 1) b = 1;                 // no lo sabía -> vuelve a empezar
+    else if(delta === 0) { /* dudé: se queda igual */ }
+    else b = Math.min(4, b + 1);           // lo sabía -> sube de caja
+    progress[id] = b;
+    await saveProgress();
+    renderStats();
+    nextQuestion(false);
+  });
+  document.getElementById('resetBtn').addEventListener('click', async () => {
+    if(!confirm('¿Reiniciar todo el progreso guardado del panel?')) return;
+    progress = {};
+    await saveProgress();
+    renderStats();
+    nextQuestion(true);
+  });
+}
+
+(async function init(){
+  await loadProgress();
+  buildCatFilter();
+  wireEvents();
+  renderStats();
+  nextQuestion(true);
+})();
+</script>
+</body>
+</html>
